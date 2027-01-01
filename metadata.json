@@ -1,0 +1,6 @@
+{
+  "name": "SGV Mandir",
+  "description": "Gujarati temple & community member registry, family book, Nutan Mandir Niymo, Utsav Sevak, Yajman, Attendance, Admin Dashboard & Google Sheet sync app.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

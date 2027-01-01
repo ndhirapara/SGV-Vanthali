@@ -1,0 +1,564 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+             ('email_verified' in request.auth.token) &&
+             request.auth.token.email_verified == true &&
+             ('email' in request.auth.token) &&
+             request.auth.token.email == 'deventerprisejnd@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+             (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptBool(data, key) {
+      return !(key in data) || (data[key] is bool);
+    }
+
+    function isTimestampBound(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // Trusted Admin registry
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(adminUid) &&
+                       (isBootstrappedAdmin() && request.auth.uid == adminUid) &&
+                       incoming().keys().hasAll(['userId', 'email', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'createdAt']) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().email is string && incoming().email.size() <= 150 &&
+                       isTimestampBound(incoming().createdAt);
+      allow update, delete: if false;
+    }
+
+    // Validation helpers (Anti-Update-Gap Blueprints)
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+             data.email is string && data.email.size() <= 150 &&
+             data.role in ['ADMIN', 'EDITOR'] &&
+             isTimestampBound(data.createdAt) &&
+             isTimestampBound(data.updatedAt);
+    }
+
+    function isValidMember(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.rmId is string && data.rmId.size() >= 1 && data.rmId.size() <= 64 &&
+             data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 160 &&
+             data.mobile is string && data.mobile.size() <= 32 &&
+             data.city is string && data.city.size() <= 100 &&
+             data.source in ['CSV', 'APP', 'SHEET'] &&
+             isOptString(data, 'birthDate', 32) &&
+             (!('gender' in data) || (data.gender is string && data.gender in ['પુરૂષ', 'સ્ત્રી', ''])) &&
+             isOptString(data, 'addressLine', 250) &&
+             isOptString(data, 'village', 100) &&
+             isOptString(data, 'taluka', 100) &&
+             isOptString(data, 'district', 100) &&
+             isOptString(data, 'state', 100) &&
+             isOptString(data, 'country', 100) &&
+             isOptString(data, 'area', 120) &&
+             isOptString(data, 'pincode', 16) &&
+             isOptString(data, 'education', 160) &&
+             isOptString(data, 'occupation', 160) &&
+             isOptString(data, 'nativeVillage', 100) &&
+             (!('vanthaliAlumni' in data) || (data.vanthaliAlumni is string && data.vanthaliAlumni in ['હા', 'ના', ''])) &&
+             (!('satsangi' in data) || (data.satsangi is string && data.satsangi in ['હા', 'ના', ''])) &&
+             isOptString(data, 'email', 150) &&
+             isOptString(data, 'photoPath', 500) &&
+             isOptString(data, 'notes', 500) &&
+             isOptBool(data, 'deletedFlag') &&
+             isTimestampBound(data.createdAt) &&
+             isTimestampBound(data.updatedAt);
+    }
+
+    function isValidFamilyMember(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.rmId is string && data.rmId.size() >= 1 && data.rmId.size() <= 64 &&
+             data.headMemberName is string && data.headMemberName.size() <= 160 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+             data.relation is string && data.relation.size() >= 1 && data.relation.size() <= 60 &&
+             data.mobile is string && data.mobile.size() <= 32 &&
+             data.age is int && data.age >= 0 && data.age <= 130 &&
+             isOptString(data, 'memberRmId', 64) &&
+             isOptString(data, 'photoPath', 500) &&
+             isOptString(data, 'birthDate', 32) &&
+             isOptString(data, 'gender', 32) &&
+             isOptString(data, 'education', 160) &&
+             isOptString(data, 'occupation', 160) &&
+             isOptString(data, 'educationOrWork', 160) &&
+             isOptString(data, 'city', 100) &&
+             (!('vanthaliAlumni' in data) || (data.vanthaliAlumni is string && data.vanthaliAlumni in ['હા', 'ના', ''])) &&
+             (!('satsangi' in data) || (data.satsangi is string && data.satsangi in ['હા', 'ના', ''])) &&
+             isTimestampBound(data.createdAt) &&
+             isTimestampBound(data.updatedAt);
+    }
+
+    function isValidNiymoConsent(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.rmId is string && data.rmId.size() >= 1 && data.rmId.size() <= 64 &&
+             data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 160 &&
+             data.mobile is string && data.mobile.size() <= 32 &&
+             data.niymoVersion is string && data.niymoVersion.size() >= 1 && data.niymoVersion.size() <= 32 &&
+             data.accepted is bool && data.accepted == true &&
+             data.confirmationCode is string && data.confirmationCode.size() >= 4 && data.confirmationCode.size() <= 64 &&
+             isOptString(data, 'city', 100) &&
+             isOptString(data, 'notes', 500) &&
+             isTimestampBound(data.createdAt) &&
+             isTimestampBound(data.updatedAt);
+    }
+
+    function isValidNiymoCatalogItem(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+             data.active is bool &&
+             isOptString(data, 'description', 300) &&
+             isOptString(data, 'defaultTarget', 120) &&
+             isTimestampBound(data.createdAt) &&
+             isTimestampBound(data.updatedAt);
+    }
+
+    function isValidMemberNiymo(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.rmId is string && data.rmId.size() >= 1 && data.rmId.size() <= 64 &&
+             data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 160 &&
+             data.mobile is string && data.mobile.size() <= 32 &&
+             data.ruleTitle is string && data.ruleTitle.size() >= 1 && data.ruleTitle.size() <= 160 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+             data.startDate is string && data.startDate.size() >= 8 && data.startDate.size() <= 24 &&
+             data.completed is bool &&
+             isOptString(data, 'city', 100) &&
+             isOptString(data, 'catalogId', 128) &&
+             isOptString(data, 'targetNote', 200) &&
+             isOptString(data, 'completedDate', 24) &&
+             isOptString(data, 'lastReminderSentAt', 32) &&
+             isOptString(data, 'notes', 300) &&
+             isTimestampBound(data.createdAt) &&
+             isTimestampBound(data.updatedAt);
+    }
+
+    function isValidSevak(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.rmId is string && data.rmId.size() >= 1 && data.rmId.size() <= 64 &&
+             data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 160 &&
+             data.mobile is string && data.mobile.size() <= 32 &&
+             data.utsavName is string && data.utsavName.size() >= 1 && data.utsavName.size() <= 160 &&
+             data.department is string && data.department.size() >= 1 && data.department.size() <= 100 &&
+             data.shift is string && data.shift.size() >= 1 && data.shift.size() <= 80 &&
+             data.status in ['ACTIVE', 'INACTIVE'] &&
+             isOptString(data, 'city', 100) &&
+             isOptString(data, 'roleNote', 300) &&
+             isTimestampBound(data.createdAt) &&
+             isTimestampBound(data.updatedAt);
+    }
+
+    function isValidSevakAttendance(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.sevakId is string && data.sevakId.size() >= 1 && data.sevakId.size() <= 128 &&
+             data.rmId is string && data.rmId.size() >= 1 && data.rmId.size() <= 64 &&
+             data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 160 &&
+             data.utsavName is string && data.utsavName.size() >= 1 && data.utsavName.size() <= 160 &&
+             data.date is string && data.date.size() >= 8 && data.date.size() <= 24 &&
+             data.presentTime is string && data.presentTime.size() >= 1 && data.presentTime.size() <= 32 &&
+             data.status in ['PRESENT', 'ABSENT', 'LEAVE'] &&
+             isOptString(data, 'mobile', 32) &&
+             isOptString(data, 'department', 100) &&
+             isOptString(data, 'notes', 300) &&
+             isTimestampBound(data.createdAt) &&
+             isTimestampBound(data.updatedAt);
+    }
+
+    function isValidYajman(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.rmId is string && data.rmId.size() >= 1 && data.rmId.size() <= 64 &&
+             data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 160 &&
+             data.mobile is string && data.mobile.size() <= 32 &&
+             data.utsavName is string && data.utsavName.size() >= 1 && data.utsavName.size() <= 160 &&
+             data.sevaType is string && data.sevaType.size() >= 1 && data.sevaType.size() <= 120 &&
+             (data.pledgedAmount is int || data.pledgedAmount is float) && data.pledgedAmount >= 0 && data.pledgedAmount <= 100000000 &&
+             (data.paidAmount is int || data.paidAmount is float) && data.paidAmount >= 0 && data.paidAmount <= 100000000 &&
+             data.paymentStatus in ['PENDING', 'PARTIAL', 'PAID'] &&
+             data.paymentMode in ['UPI', 'CASH', 'BANK', 'CHEQUE'] &&
+             data.receiptNumber is string && data.receiptNumber.size() >= 1 && data.receiptNumber.size() <= 64 &&
+             isOptString(data, 'city', 100) &&
+             isOptString(data, 'transactionRef', 120) &&
+             isOptString(data, 'notes', 500) &&
+             isTimestampBound(data.createdAt) &&
+             isTimestampBound(data.updatedAt);
+    }
+
+    function isValidYajmanSevaType(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+             (!('defaultAmount' in data) || ((data.defaultAmount is int || data.defaultAmount is float) && data.defaultAmount >= 0 && data.defaultAmount <= 100000000)) &&
+             data.active is bool &&
+             isOptString(data, 'notes', 300) &&
+             isTimestampBound(data.createdAt) &&
+             isTimestampBound(data.updatedAt);
+    }
+
+    function isValidYajmanUtsav(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+             data.isDefault is bool &&
+             data.active is bool &&
+             isOptString(data, 'notes', 300) &&
+             isTimestampBound(data.createdAt) &&
+             isTimestampBound(data.updatedAt);
+    }
+
+    function isValidAttendanceRecord(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.rmId is string && data.rmId.size() >= 1 && data.rmId.size() <= 64 &&
+             data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 160 &&
+             data.mobile is string && data.mobile.size() <= 32 &&
+             data.eventName is string && data.eventName.size() >= 1 && data.eventName.size() <= 160 &&
+             data.date is string && data.date.size() >= 8 && data.date.size() <= 24 &&
+             data.presentTime is string && data.presentTime.size() >= 1 && data.presentTime.size() <= 32 &&
+             data.dressCodeWorn is bool &&
+             data.smsNotified is bool &&
+             isOptString(data, 'city', 100) &&
+             isOptString(data, 'notes', 500) &&
+             isTimestampBound(data.createdAt) &&
+             isTimestampBound(data.updatedAt);
+    }
+
+    function isValidAttendanceEvent(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+             data.isDefault is bool &&
+             data.active is bool &&
+             isOptString(data, 'notes', 300) &&
+             isTimestampBound(data.createdAt) &&
+             isTimestampBound(data.updatedAt);
+    }
+
+    function isValidSettings(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.mandirName is string && data.mandirName.size() >= 1 && data.mandirName.size() <= 160 &&
+             data.activeUtsavName is string && data.activeUtsavName.size() <= 160 &&
+             data.upiId is string && data.upiId.size() <= 120 &&
+             data.upiPayeeName is string && data.upiPayeeName.size() <= 120 &&
+             data.niymoRulesText is string && data.niymoRulesText.size() <= 5000 &&
+             data.editorModeActive is bool &&
+             isOptString(data, 'googleSheetUrl', 500) &&
+             isOptString(data, 'googleSheetWebhookUrl', 500) &&
+             isOptBool(data, 'autoSheetSyncEnabled') &&
+             isOptString(data, 'lastSheetSyncAt', 64) &&
+             (!('lastSheetSyncCount' in data) || (data.lastSheetSyncCount is int && data.lastSheetSyncCount >= 0 && data.lastSheetSyncCount <= 50000)) &&
+             isOptString(data, 'lastSheetPushAt', 64) &&
+             isOptString(data, 'lastSheetPushStatus', 200) &&
+             isOptString(data, 'niymoSmsTemplate', 1500) &&
+             isOptString(data, 'niymoReminderFrequency', 64) &&
+             isOptString(data, 'attendanceSmsTemplate', 1500) &&
+             isOptString(data, 'yajmanUtsavName', 160) &&
+             isOptString(data, 'yajmanAcceptSmsTemplate', 1500) &&
+             isOptString(data, 'yajmanReminderSmsTemplate', 1500) &&
+             (!('latestVersionCode' in data) || (data.latestVersionCode is int && data.latestVersionCode >= 0 && data.latestVersionCode <= 1000000)) &&
+             isOptString(data, 'latestVersionName', 32) &&
+             isOptString(data, 'updateApkUrl', 500) &&
+             isOptString(data, 'updateNotes', 1000) &&
+             isOptBool(data, 'forceUpdate') &&
+             isOptString(data, 'editorPin', 20) &&
+             isTimestampBound(data.createdAt) &&
+             isTimestampBound(data.updatedAt);
+    }
+
+    function isValidEditorEntry(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.editorName is string && data.editorName.size() >= 1 && data.editorName.size() <= 120 &&
+             data.editorEmail is string && data.editorEmail.size() >= 3 && data.editorEmail.size() <= 150 &&
+             data.role == 'EDITOR' &&
+             data.accessEnabled is bool &&
+             isTimestampBound(data.createdAt) &&
+             isTimestampBound(data.updatedAt);
+    }
+
+    // User profile & owner-isolated SGV Mandir operational workspace
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'role', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'role', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       (incoming().role == 'EDITOR' || isBootstrappedAdmin());
+
+      allow update: if isValidId(userId) &&
+                       (isOwner(userId) || isAdmin()) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (incoming().role == existing().role || isAdmin()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'role', 'updatedAt']);
+
+      allow delete: if false;
+
+      // Members & Address Overrides
+      match /members/{memberId} {
+        allow list: if isOwner(userId) || isAdmin();
+        allow get: if isValidId(memberId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(memberId) && (isOwner(userId) || isAdmin()) &&
+                         incoming().keys().hasAll(['userId', 'rmId', 'memberName', 'mobile', 'city', 'source', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'rmId', 'memberName', 'mobile', 'city', 'birthDate', 'gender', 'addressLine', 'village', 'taluka', 'district', 'state', 'country', 'area', 'pincode', 'education', 'occupation', 'nativeVillage', 'vanthaliAlumni', 'satsangi', 'email', 'photoPath', 'notes', 'deletedFlag', 'source', 'createdAt', 'updatedAt']) &&
+                         isValidMember(incoming(), userId);
+        allow update: if isValidId(memberId) && (isOwner(userId) || isAdmin()) &&
+                         isValidMember(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().rmId == existing().rmId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberName', 'mobile', 'city', 'birthDate', 'gender', 'addressLine', 'village', 'taluka', 'district', 'state', 'country', 'area', 'pincode', 'education', 'occupation', 'nativeVillage', 'vanthaliAlumni', 'satsangi', 'email', 'photoPath', 'notes', 'deletedFlag', 'source', 'updatedAt']);
+        allow delete: if isValidId(memberId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Family Members
+      match /familyMembers/{familyId} {
+        allow list: if isOwner(userId) || isAdmin();
+        allow get: if isValidId(familyId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(familyId) && (isOwner(userId) || isAdmin()) &&
+                         incoming().keys().hasAll(['userId', 'rmId', 'headMemberName', 'name', 'relation', 'mobile', 'age', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'rmId', 'memberRmId', 'headMemberName', 'name', 'photoPath', 'relation', 'birthDate', 'mobile', 'age', 'gender', 'education', 'occupation', 'educationOrWork', 'city', 'vanthaliAlumni', 'satsangi', 'createdAt', 'updatedAt']) &&
+                         isValidFamilyMember(incoming(), userId);
+        allow update: if isValidId(familyId) && (isOwner(userId) || isAdmin()) &&
+                         isValidFamilyMember(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['rmId', 'memberRmId', 'headMemberName', 'name', 'photoPath', 'relation', 'birthDate', 'mobile', 'age', 'gender', 'education', 'occupation', 'educationOrWork', 'city', 'vanthaliAlumni', 'satsangi', 'updatedAt']);
+        allow delete: if isValidId(familyId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Nutan Mandir Niymo Consents
+      match /niymoConsents/{consentId} {
+        allow list: if isOwner(userId) || isAdmin();
+        allow get: if isValidId(consentId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(consentId) && (isOwner(userId) || isAdmin()) &&
+                         incoming().keys().hasAll(['userId', 'rmId', 'memberName', 'mobile', 'niymoVersion', 'accepted', 'confirmationCode', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'rmId', 'memberName', 'mobile', 'city', 'niymoVersion', 'accepted', 'confirmationCode', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidNiymoConsent(incoming(), userId);
+        allow update: if isValidId(consentId) && (isOwner(userId) || isAdmin()) &&
+                         isValidNiymoConsent(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().rmId == existing().rmId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['niymoVersion', 'accepted', 'confirmationCode', 'notes', 'updatedAt']);
+        allow delete: if isValidId(consentId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Nutan Mandir Special Bhajan/Bhakti Rules Catalog (Admin-managed)
+      match /niymoCatalog/{itemId} {
+        allow list: if isOwner(userId) || isAdmin();
+        allow get: if isValidId(itemId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(itemId) && (isOwner(userId) || isAdmin()) &&
+                         incoming().keys().hasAll(['userId', 'title', 'category', 'active', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'category', 'description', 'defaultTarget', 'active', 'createdAt', 'updatedAt']) &&
+                         isValidNiymoCatalogItem(incoming(), userId);
+        allow update: if isValidId(itemId) && (isOwner(userId) || isAdmin()) &&
+                         isValidNiymoCatalogItem(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'description', 'defaultTarget', 'active', 'updatedAt']);
+        allow delete: if isValidId(itemId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Member Selected Bhajan/Bhakti Rules & Completion Tracking
+      match /memberNiymos/{entryId} {
+        allow list: if isOwner(userId) || isAdmin();
+        allow get: if isValidId(entryId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(entryId) && (isOwner(userId) || isAdmin()) &&
+                         incoming().keys().hasAll(['userId', 'rmId', 'memberName', 'mobile', 'ruleTitle', 'category', 'startDate', 'completed', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'rmId', 'memberName', 'mobile', 'city', 'catalogId', 'ruleTitle', 'category', 'targetNote', 'startDate', 'completed', 'completedDate', 'lastReminderSentAt', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidMemberNiymo(incoming(), userId);
+        allow update: if isValidId(entryId) && (isOwner(userId) || isAdmin()) &&
+                         isValidMemberNiymo(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().rmId == existing().rmId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberName', 'mobile', 'city', 'ruleTitle', 'category', 'targetNote', 'startDate', 'completed', 'completedDate', 'lastReminderSentAt', 'notes', 'updatedAt']);
+        allow delete: if isValidId(entryId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Utsav Swyam Sevaks
+      match /sevaks/{sevakId} {
+        allow list: if isOwner(userId) || isAdmin();
+        allow get: if isValidId(sevakId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(sevakId) && (isOwner(userId) || isAdmin()) &&
+                         incoming().keys().hasAll(['userId', 'rmId', 'memberName', 'mobile', 'utsavName', 'department', 'shift', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'rmId', 'memberName', 'mobile', 'city', 'utsavName', 'department', 'shift', 'roleNote', 'status', 'createdAt', 'updatedAt']) &&
+                         isValidSevak(incoming(), userId);
+        allow update: if isValidId(sevakId) && (isOwner(userId) || isAdmin()) &&
+                         isValidSevak(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['utsavName', 'department', 'shift', 'roleNote', 'status', 'updatedAt']);
+        allow delete: if isValidId(sevakId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Sevak Daily Attendance
+      match /sevakAttendance/{recordId} {
+        allow list: if isOwner(userId) || isAdmin();
+        allow get: if isValidId(recordId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(recordId) && (isOwner(userId) || isAdmin()) &&
+                         incoming().keys().hasAll(['userId', 'sevakId', 'rmId', 'memberName', 'utsavName', 'date', 'presentTime', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'sevakId', 'rmId', 'memberName', 'mobile', 'utsavName', 'department', 'date', 'presentTime', 'status', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidSevakAttendance(incoming(), userId);
+        allow update: if isValidId(recordId) && (isOwner(userId) || isAdmin()) &&
+                         isValidSevakAttendance(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().sevakId == existing().sevakId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'presentTime', 'notes', 'updatedAt']);
+        allow delete: if isValidId(recordId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Utsav Yajmans
+      match /yajmans/{yajmanId} {
+        allow list: if isOwner(userId) || isAdmin();
+        allow get: if isValidId(yajmanId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(yajmanId) && (isOwner(userId) || isAdmin()) &&
+                         incoming().keys().hasAll(['userId', 'rmId', 'memberName', 'mobile', 'utsavName', 'sevaType', 'pledgedAmount', 'paidAmount', 'paymentStatus', 'paymentMode', 'receiptNumber', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'rmId', 'memberName', 'mobile', 'city', 'utsavName', 'sevaType', 'pledgedAmount', 'paidAmount', 'paymentStatus', 'paymentMode', 'receiptNumber', 'transactionRef', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidYajman(incoming(), userId);
+        allow update: if isValidId(yajmanId) && (isOwner(userId) || isAdmin()) &&
+                         isValidYajman(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['utsavName', 'sevaType', 'pledgedAmount', 'paidAmount', 'paymentStatus', 'paymentMode', 'receiptNumber', 'transactionRef', 'notes', 'updatedAt']);
+        allow delete: if isValidId(yajmanId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Admin-managed Yajman Seva Type Master List
+      match /yajmanSevaTypes/{sevaId} {
+        allow list: if isOwner(userId) || isAdmin();
+        allow get: if isValidId(sevaId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(sevaId) && (isOwner(userId) || isAdmin()) &&
+                         incoming().keys().hasAll(['userId', 'name', 'active', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'defaultAmount', 'active', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidYajmanSevaType(incoming(), userId);
+        allow update: if isValidId(sevaId) && (isOwner(userId) || isAdmin()) &&
+                         isValidYajmanSevaType(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'defaultAmount', 'active', 'notes', 'updatedAt']);
+        allow delete: if isValidId(sevaId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Admin-managed Yajman Utsav Master List (with default selection)
+      match /yajmanUtsavs/{utsavId} {
+        allow list: if isOwner(userId) || isAdmin();
+        allow get: if isValidId(utsavId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(utsavId) && (isOwner(userId) || isAdmin()) &&
+                         incoming().keys().hasAll(['userId', 'name', 'isDefault', 'active', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'isDefault', 'active', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidYajmanUtsav(incoming(), userId);
+        allow update: if isValidId(utsavId) && (isOwner(userId) || isAdmin()) &&
+                         isValidYajmanUtsav(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'isDefault', 'active', 'notes', 'updatedAt']);
+        allow delete: if isValidId(utsavId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Sabha / Utsav Attendance
+      match /attendance/{attendanceId} {
+        allow list: if isOwner(userId) || isAdmin();
+        allow get: if isValidId(attendanceId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(attendanceId) && (isOwner(userId) || isAdmin()) &&
+                         incoming().keys().hasAll(['userId', 'rmId', 'memberName', 'mobile', 'eventName', 'date', 'presentTime', 'dressCodeWorn', 'smsNotified', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'rmId', 'memberName', 'mobile', 'city', 'eventName', 'date', 'presentTime', 'dressCodeWorn', 'smsNotified', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidAttendanceRecord(incoming(), userId);
+        allow update: if isValidId(attendanceId) && (isOwner(userId) || isAdmin()) &&
+                         isValidAttendanceRecord(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().rmId == existing().rmId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['eventName', 'date', 'presentTime', 'dressCodeWorn', 'smsNotified', 'notes', 'updatedAt']);
+        allow delete: if isValidId(attendanceId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Admin-managed Utsav / Sabha Event Master List
+      match /attendanceEvents/{eventId} {
+        allow list: if isOwner(userId) || isAdmin();
+        allow get: if isValidId(eventId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(eventId) && (isOwner(userId) || isAdmin()) &&
+                         incoming().keys().hasAll(['userId', 'name', 'isDefault', 'active', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'isDefault', 'active', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidAttendanceEvent(incoming(), userId);
+        allow update: if isValidId(eventId) && (isOwner(userId) || isAdmin()) &&
+                         isValidAttendanceEvent(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'isDefault', 'active', 'notes', 'updatedAt']);
+        allow delete: if isValidId(eventId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Mandir Settings & Google Sheet Sync Config
+      match /settings/{settingId} {
+        allow list: if isOwner(userId) || isAdmin();
+        allow get: if isValidId(settingId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(settingId) && (isOwner(userId) || isAdmin()) &&
+                         incoming().keys().hasAll(['userId', 'mandirName', 'activeUtsavName', 'upiId', 'upiPayeeName', 'niymoRulesText', 'editorModeActive', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'mandirName', 'activeUtsavName', 'googleSheetUrl', 'googleSheetWebhookUrl', 'autoSheetSyncEnabled', 'lastSheetSyncAt', 'lastSheetSyncCount', 'lastSheetPushAt', 'lastSheetPushStatus', 'upiId', 'upiPayeeName', 'niymoRulesText', 'niymoSmsTemplate', 'niymoReminderFrequency', 'attendanceSmsTemplate', 'yajmanUtsavName', 'yajmanAcceptSmsTemplate', 'yajmanReminderSmsTemplate', 'latestVersionCode', 'latestVersionName', 'updateApkUrl', 'updateNotes', 'forceUpdate', 'editorPin', 'editorModeActive', 'createdAt', 'updatedAt']) &&
+                         isValidSettings(incoming(), userId);
+        allow update: if isValidId(settingId) && (isOwner(userId) || isAdmin()) &&
+                         isValidSettings(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['mandirName', 'activeUtsavName', 'googleSheetUrl', 'googleSheetWebhookUrl', 'autoSheetSyncEnabled', 'lastSheetSyncAt', 'lastSheetSyncCount', 'lastSheetPushAt', 'lastSheetPushStatus', 'upiId', 'upiPayeeName', 'niymoRulesText', 'niymoSmsTemplate', 'niymoReminderFrequency', 'attendanceSmsTemplate', 'yajmanUtsavName', 'yajmanAcceptSmsTemplate', 'yajmanReminderSmsTemplate', 'latestVersionCode', 'latestVersionName', 'updateApkUrl', 'updateNotes', 'forceUpdate', 'editorPin', 'editorModeActive', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // Editor Access List
+      match /editors/{editorId} {
+        allow list: if isOwner(userId) || isAdmin();
+        allow get: if isValidId(editorId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(editorId) && (isOwner(userId) || isAdmin()) &&
+                         incoming().keys().hasAll(['userId', 'editorName', 'editorEmail', 'role', 'accessEnabled', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'editorName', 'editorEmail', 'role', 'accessEnabled', 'createdAt', 'updatedAt']) &&
+                         isValidEditorEntry(incoming(), userId);
+        allow update: if isValidId(editorId) && (isOwner(userId) || isAdmin()) &&
+                         isValidEditorEntry(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['editorName', 'editorEmail', 'accessEnabled', 'updatedAt']);
+        allow delete: if isValidId(editorId) && (isOwner(userId) || isAdmin());
+      }
+    }
+  }
+}

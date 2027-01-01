@@ -1,0 +1,383 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and access role for SGV Mandir.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "User display name" },
+        "email": { "type": "string", "description": "Google account email" },
+        "role": { "type": "string", "enum": ["ADMIN", "EDITOR"], "description": "App access role" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "Member": {
+      "title": "Member",
+      "description": "Registered SGV Mandir member (single source of truth for profile, location, education, photo, and family links).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "rmId": { "type": "string" },
+        "memberName": { "type": "string" },
+        "mobile": { "type": "string" },
+        "city": { "type": "string" },
+        "birthDate": { "type": "string" },
+        "gender": { "type": "string", "enum": ["પુરૂષ", "સ્ત્રી", ""] },
+        "addressLine": { "type": "string" },
+        "village": { "type": "string" },
+        "taluka": { "type": "string" },
+        "district": { "type": "string" },
+        "state": { "type": "string" },
+        "country": { "type": "string" },
+        "area": { "type": "string" },
+        "pincode": { "type": "string" },
+        "education": { "type": "string" },
+        "occupation": { "type": "string" },
+        "nativeVillage": { "type": "string" },
+        "vanthaliAlumni": { "type": "string", "enum": ["હા", "ના", ""] },
+        "satsangi": { "type": "string", "enum": ["હા", "ના", ""] },
+        "email": { "type": "string" },
+        "photoPath": { "type": "string" },
+        "notes": { "type": "string" },
+        "deletedFlag": { "type": "boolean" },
+        "source": { "type": "string", "enum": ["CSV", "APP", "SHEET"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "rmId", "memberName", "mobile", "city", "source", "createdAt", "updatedAt"]
+    },
+    "FamilyMember": {
+      "title": "FamilyMember",
+      "description": "Family link record tying a family head RM_ID to a registered member (memberRmId) or manual entry with relation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "rmId": { "type": "string" },
+        "memberRmId": { "type": "string" },
+        "headMemberName": { "type": "string" },
+        "name": { "type": "string" },
+        "photoPath": { "type": "string" },
+        "relation": { "type": "string" },
+        "birthDate": { "type": "string" },
+        "mobile": { "type": "string" },
+        "age": { "type": "integer" },
+        "gender": { "type": "string" },
+        "education": { "type": "string" },
+        "occupation": { "type": "string" },
+        "educationOrWork": { "type": "string" },
+        "city": { "type": "string" },
+        "vanthaliAlumni": { "type": "string", "enum": ["હા", "ના", ""] },
+        "satsangi": { "type": "string", "enum": ["હા", "ના", ""] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "rmId", "headMemberName", "name", "relation", "mobile", "age", "createdAt", "updatedAt"]
+    },
+    "NiymoConsent": {
+      "title": "NiymoConsent",
+      "description": "Nutan Mandir Niymo reading and consent confirmation record for a registered member.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "rmId": { "type": "string" },
+        "memberName": { "type": "string" },
+        "mobile": { "type": "string" },
+        "city": { "type": "string" },
+        "niymoVersion": { "type": "string" },
+        "accepted": { "type": "boolean" },
+        "confirmationCode": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "rmId", "memberName", "mobile", "niymoVersion", "accepted", "confirmationCode", "createdAt", "updatedAt"]
+    },
+    "NiymoCatalogItem": {
+      "title": "NiymoCatalogItem",
+      "description": "Admin-managed master list of Bhajan/Bhakti spiritual rules for Nutan Mandir.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "defaultTarget": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "category", "active", "createdAt", "updatedAt"]
+    },
+    "MemberNiymo": {
+      "title": "MemberNiymo",
+      "description": "Bhajan/Bhakti rule adopted by a registered member with completion and reminder tracking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "rmId": { "type": "string" },
+        "memberName": { "type": "string" },
+        "mobile": { "type": "string" },
+        "city": { "type": "string" },
+        "catalogId": { "type": "string" },
+        "ruleTitle": { "type": "string" },
+        "category": { "type": "string" },
+        "targetNote": { "type": "string" },
+        "startDate": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "completedDate": { "type": "string" },
+        "lastReminderSentAt": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "rmId", "memberName", "mobile", "ruleTitle", "category", "startDate", "completed", "createdAt", "updatedAt"]
+    },
+    "Sevak": {
+      "title": "Sevak",
+      "description": "Utsav Swyam Sevak registration linked to a registered member.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "rmId": { "type": "string" },
+        "memberName": { "type": "string" },
+        "mobile": { "type": "string" },
+        "city": { "type": "string" },
+        "utsavName": { "type": "string" },
+        "department": { "type": "string" },
+        "shift": { "type": "string" },
+        "roleNote": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "INACTIVE"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "rmId", "memberName", "mobile", "utsavName", "department", "shift", "status", "createdAt", "updatedAt"]
+    },
+    "SevakAttendance": {
+      "title": "SevakAttendance",
+      "description": "Daily attendance record for Utsav Swyam Sevak.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "sevakId": { "type": "string" },
+        "rmId": { "type": "string" },
+        "memberName": { "type": "string" },
+        "mobile": { "type": "string" },
+        "utsavName": { "type": "string" },
+        "department": { "type": "string" },
+        "date": { "type": "string" },
+        "presentTime": { "type": "string" },
+        "status": { "type": "string", "enum": ["PRESENT", "ABSENT", "LEAVE"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "sevakId", "rmId", "memberName", "utsavName", "date", "presentTime", "status", "createdAt", "updatedAt"]
+    },
+    "Yajman": {
+      "title": "Yajman",
+      "description": "Utsav Yajman registration, donation pledge, UPI payment status, and receipt details.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "rmId": { "type": "string" },
+        "memberName": { "type": "string" },
+        "mobile": { "type": "string" },
+        "city": { "type": "string" },
+        "utsavName": { "type": "string" },
+        "sevaType": { "type": "string" },
+        "pledgedAmount": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "paymentStatus": { "type": "string", "enum": ["PENDING", "PARTIAL", "PAID"] },
+        "paymentMode": { "type": "string", "enum": ["UPI", "CASH", "BANK", "CHEQUE"] },
+        "receiptNumber": { "type": "string" },
+        "transactionRef": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "rmId", "memberName", "mobile", "utsavName", "sevaType", "pledgedAmount", "paidAmount", "paymentStatus", "paymentMode", "receiptNumber", "createdAt", "updatedAt"]
+    },
+    "YajmanSevaType": {
+      "title": "YajmanSevaType",
+      "description": "Admin-managed master list of Yajman seva types with optional default amount.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "defaultAmount": { "type": "number" },
+        "active": { "type": "boolean" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "active", "createdAt", "updatedAt"]
+    },
+    "YajmanUtsav": {
+      "title": "YajmanUtsav",
+      "description": "Admin-managed master list of Yajman Utsav names with default flag.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "isDefault": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "isDefault", "active", "createdAt", "updatedAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Event/Sabha attendance for a registered member with dress code and SMS notification status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "rmId": { "type": "string" },
+        "memberName": { "type": "string" },
+        "mobile": { "type": "string" },
+        "city": { "type": "string" },
+        "eventName": { "type": "string" },
+        "date": { "type": "string" },
+        "presentTime": { "type": "string" },
+        "dressCodeWorn": { "type": "boolean" },
+        "smsNotified": { "type": "boolean" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "rmId", "memberName", "mobile", "eventName", "date", "presentTime", "dressCodeWorn", "smsNotified", "createdAt", "updatedAt"]
+    },
+    "AttendanceEvent": {
+      "title": "AttendanceEvent",
+      "description": "Admin-managed master list of Utsav / Sabha names with default flag.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "isDefault": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "isDefault", "active", "createdAt", "updatedAt"]
+    },
+    "MandirSettings": {
+      "title": "MandirSettings",
+      "description": "Temple configuration, UPI details, Google Sheet sync link, and Nutan Mandir Niymo rules text.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "mandirName": { "type": "string" },
+        "activeUtsavName": { "type": "string" },
+        "googleSheetUrl": { "type": "string" },
+        "googleSheetWebhookUrl": { "type": "string" },
+        "autoSheetSyncEnabled": { "type": "boolean" },
+        "lastSheetSyncAt": { "type": "string" },
+        "lastSheetSyncCount": { "type": "integer" },
+        "lastSheetPushAt": { "type": "string" },
+        "lastSheetPushStatus": { "type": "string" },
+        "upiId": { "type": "string" },
+        "upiPayeeName": { "type": "string" },
+        "niymoRulesText": { "type": "string" },
+        "niymoSmsTemplate": { "type": "string" },
+        "niymoReminderFrequency": { "type": "string" },
+        "attendanceSmsTemplate": { "type": "string" },
+        "yajmanUtsavName": { "type": "string" },
+        "yajmanAcceptSmsTemplate": { "type": "string" },
+        "yajmanReminderSmsTemplate": { "type": "string" },
+        "latestVersionCode": { "type": "integer" },
+        "latestVersionName": { "type": "string" },
+        "updateApkUrl": { "type": "string" },
+        "updateNotes": { "type": "string" },
+        "forceUpdate": { "type": "boolean" },
+        "editorPin": { "type": "string" },
+        "editorModeActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "mandirName", "activeUtsavName", "upiId", "upiPayeeName", "niymoRulesText", "editorModeActive", "createdAt", "updatedAt"]
+    },
+    "EditorEntry": {
+      "title": "EditorEntry",
+      "description": "Delegated editor access entries managed by Admin.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "editorName": { "type": "string" },
+        "editorEmail": { "type": "string" },
+        "role": { "type": "string", "enum": ["EDITOR"] },
+        "accessEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "editorName", "editorEmail", "role", "accessEnabled", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile document"
+    },
+    "/users/{userId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/Member" },
+      "description": "Registered members and address records"
+    },
+    "/users/{userId}/familyMembers/{familyId}": {
+      "schema": { "$ref": "#/entities/FamilyMember" },
+      "description": "Family members linked to registered member RM_ID"
+    },
+    "/users/{userId}/niymoConsents/{consentId}": {
+      "schema": { "$ref": "#/entities/NiymoConsent" },
+      "description": "Legacy Nutan Mandir Niymo consent records"
+    },
+    "/users/{userId}/niymoCatalog/{itemId}": {
+      "schema": { "$ref": "#/entities/NiymoCatalogItem" },
+      "description": "Admin-managed master list of Bhajan/Bhakti rules"
+    },
+    "/users/{userId}/memberNiymos/{entryId}": {
+      "schema": { "$ref": "#/entities/MemberNiymo" },
+      "description": "Rules adopted by registered members with completion status and SMS reminder log"
+    },
+    "/users/{userId}/sevaks/{sevakId}": {
+      "schema": { "$ref": "#/entities/Sevak" },
+      "description": "Utsav Swyam Sevak registrations"
+    },
+    "/users/{userId}/sevakAttendance/{recordId}": {
+      "schema": { "$ref": "#/entities/SevakAttendance" },
+      "description": "Daily attendance for Utsav Swyam Sevaks"
+    },
+    "/users/{userId}/yajmans/{yajmanId}": {
+      "schema": { "$ref": "#/entities/Yajman" },
+      "description": "Utsav Yajman registrations and payments"
+    },
+    "/users/{userId}/yajmanSevaTypes/{sevaId}": {
+      "schema": { "$ref": "#/entities/YajmanSevaType" },
+      "description": "Admin-managed Yajman seva type catalog"
+    },
+    "/users/{userId}/yajmanUtsavs/{utsavId}": {
+      "schema": { "$ref": "#/entities/YajmanUtsav" },
+      "description": "Admin-managed Yajman Utsav master list"
+    },
+    "/users/{userId}/attendance/{attendanceId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Event and Sabha attendance logs"
+    },
+    "/users/{userId}/attendanceEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/AttendanceEvent" },
+      "description": "Admin-managed Utsav/Sabha master list"
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/MandirSettings" },
+      "description": "Mandir configuration and Google Sheet sync metadata"
+    },
+    "/users/{userId}/editors/{editorId}": {
+      "schema": { "$ref": "#/entities/EditorEntry" },
+      "description": "Admin-managed limited-access editor entries"
+    }
+  }
+}
